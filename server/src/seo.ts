@@ -37,6 +37,10 @@ export interface PageMeta {
 }
 
 const PAGES: Record<string, { title: string; description: string }> = {
+  '/villas': {
+    title: 'All Luxury Villas in Alibaug | Holiday Alibag',
+    description: 'Browse and filter our complete collection of private pool villas, beachfront stays and holiday homes in Alibaug.',
+  },
   '/privacy-policy': {
     title: 'Privacy Policy | HolidayAlibag',
     description: 'How HolidayAlibag collects, uses and protects the personal information you share when you send a villa, owner or investment enquiry.',

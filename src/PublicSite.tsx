@@ -19,7 +19,6 @@ import { SiteFooter } from './components/layout/SiteFooter';
 // Modals are only needed after a click, so they load on demand (smaller first download).
 const VillaDetailModal = lazy(() => import('./components/villas/VillaDetailModal').then((m) => ({ default: m.VillaDetailModal })));
 const BookingEnquiryModal = lazy(() => import('./components/booking/BookingEnquiryModal').then((m) => ({ default: m.BookingEnquiryModal })));
-const VideoShowcaseModal = lazy(() => import('./components/home/VideoShowcaseModal').then((m) => ({ default: m.VideoShowcaseModal })));
 import { ToastContainer, ToastMessage } from './components/ui/Toast';
 import { Villa } from './types';
 import { fetchVillaBySlug } from './services/publicApi';
@@ -48,7 +47,6 @@ export default function PublicSite({ slug }: { slug?: string }) {
     adults?: number;
     children?: number;
   }>({});
-  const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
 
   // Toast Notification System
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -65,20 +63,6 @@ export default function PublicSite({ slug }: { slug?: string }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
-  // Handler from Hero Booking Bar
-  const handleHeroCheckAvailability = (params: {
-    villaId: string;
-    villaName: string;
-    checkIn: string;
-    checkOut: string;
-    adults: number;
-    children: number;
-  }) => {
-    setBookingParams(params);
-    setIsBookingModalOpen(true);
-  };
-
-  // Handler from Villa Card "View Details"
   // Generic "Enquire" action (header, footer, mobile menu): opens the booking enquiry form
   const handleGeneralEnquiry = () => {
     setBookingParams({});
@@ -149,10 +133,7 @@ export default function PublicSite({ slug }: { slug?: string }) {
       {/* Main Content Area */}
       <main className="flex-1">
         {/* 1. Cinematic Hero Section */}
-        <HeroSection
-          onCheckAvailability={handleHeroCheckAvailability}
-          onOpenVideoShowcase={() => setIsVideoModalOpen(true)}
-        />
+        <HeroSection />
 
         {/* 2. Four Luxury Villa Cards Showcase */}
         <VillaShowcase
@@ -210,13 +191,6 @@ export default function PublicSite({ slug }: { slug?: string }) {
       />
 
       <DemoModeBanner />
-
-      {/* Villa photo showcase modal */}
-      <VideoShowcaseModal
-        isOpen={isVideoModalOpen}
-        onClose={() => setIsVideoModalOpen(false)}
-        onSelectVilla={handleViewVillaDetails}
-      />
 
       {/* Toast Notifications */}
       </Suspense>

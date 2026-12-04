@@ -8,6 +8,7 @@ import { ConsentProvider } from './components/consent/ConsentProvider';
 import { ConsentUI } from './components/consent/ConsentUI';
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { TermsPage } from './pages/TermsPage';
+import { VillasPage } from './pages/VillasPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { trackPageView } from './lib/analytics';
 
@@ -23,6 +24,7 @@ function PublicRoutes() {
   const villa = VILLA_PATH.exec(pathname);
   let page: React.ReactNode;
   if (pathname === '/' || villa) page = <><PublicSite slug={villa?.[1]} /><FloatingWhatsApp /></>;
+  else if (pathname === '/villas') page = <><VillasPage /><FloatingWhatsApp /></>;
   else if (pathname === '/privacy-policy') page = <PrivacyPolicyPage />;
   else if (pathname === '/terms-and-conditions') page = <TermsPage />;
   else page = <NotFoundPage />;

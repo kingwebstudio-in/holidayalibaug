@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { X, ExternalLink, ShieldCheck } from 'lucide-react';
 import { useScrollLock } from '../../hooks/useScrollLock';
 import { useSiteData } from '../../context/SiteDataContext';
@@ -17,6 +18,8 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
 }) => {
   const { settings } = useSiteData();
   const wa = whatsappGeneralUrl(settings?.whatsappNumber, settings?.whatsappDefaultMessage);
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
   // Shared, ref-counted scroll lock (never overwrites another open modal's lock) + Escape to close.
   useScrollLock(isOpen);
   useEffect(() => {
@@ -30,17 +33,26 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
 
   const links = [
     { label: 'Home', href: '#home' },
-    { label: 'Our Villas', href: '#villas' },
+    { label: 'Villas', href: '#villas' },
+    { label: 'All Villas & Search', href: '/villas', isRoute: true },
     { label: 'Experiences', href: '#experiences' },
-    { label: 'Explore Alibaug', href: '#explore-alibaug' },
+    { label: 'About Alibaug', href: '#explore-alibaug' },
     { label: 'Guest Reviews', href: '#guest-reviews' },
     { label: 'List Your Villa', href: '#list-your-villa' },
     { label: 'Property Investment', href: '#property-investment' },
     { label: 'Contact', href: '#contact' },
   ];
 
-  const handleLinkClick = (href: string) => {
+  const handleLinkClick = (href: string, isRoute?: boolean) => {
     onClose();
+    if (isRoute) {
+      navigate(href);
+      return;
+    }
+    if (pathname !== '/') {
+      navigate(`/${href === '#home' ? '' : href}`);
+      return;
+    }
     setTimeout(() => {
       const el = document.querySelector(href);
       if (el) el.scrollIntoView({ behavior: 'smooth' });
@@ -83,7 +95,7 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
           {links.map((link) => (
             <button
               key={link.href}
-              onClick={() => handleLinkClick(link.href)}
+              onClick={() => handleLinkClick(link.href, link.isRoute)}
               className="text-left py-2 text-base font-medium text-white/90 hover:text-[#D8AD57] transition-colors border-b border-white/5 focus:outline-none focus-visible:ring-1 focus-visible:ring-[#D8AD57]"
             >
               {link.label}
