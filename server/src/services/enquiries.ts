@@ -7,6 +7,7 @@ import { AppError, conflict, forbidden, notFound, unprocessable } from '../lib/e
 import { generateReference } from '../lib/reference.js';
 import { audit } from './audit.js';
 import { notifyNewEnquiry } from './notifications.js';
+import { buildOwnerEnquiryMessage, buildWhatsAppClickToChatUrl } from './whatsapp.js';
 import type { bookingEnquirySchema, investmentEnquirySchema, ownerEnquirySchema } from '../validators/public.js';
 import type { AdminIdentity } from './auth.js';
 
@@ -73,13 +74,20 @@ export async function createBookingEnquiry(input: z.infer<typeof bookingEnquiryS
   const guests = input.adults + input.children;
   const row = await withTransaction(async (c) => {
     let villaName = 'Any villa';
+    let villaLocation = '';
     let villaId: string | null = null;
+    let ownerWhatsappSnapshot: string | null = null;
     if (input.villaId) {
-      const { rows } = await c.query(`SELECT id, name, max_guests FROM villas WHERE id = $1 AND is_published = true`, [input.villaId]);
+      const { rows } = await c.query(
+        `SELECT id, name, location, locality, max_guests, owner_whatsapp_number FROM villas WHERE id = $1 AND is_published = true`,
+        [input.villaId],
+      );
       if (!rows[0]) throw unprocessable('villa_unavailable', 'The selected villa is not available for enquiries.', [{ field: 'villaId', message: 'Please choose another villa.' }]);
       if (guests > rows[0].max_guests) throw unprocessable('capacity_exceeded', `${rows[0].name} accommodates up to ${rows[0].max_guests} guests.`, [{ field: 'adults', message: `Maximum ${rows[0].max_guests} guests for ${rows[0].name}.` }]);
       villaId = rows[0].id;
       villaName = rows[0].name;
+      villaLocation = rows[0].location || rows[0].locality || '';
+      ownerWhatsappSnapshot = rows[0].owner_whatsapp_number ?? null;
     } else {
       const { rows } = await c.query(`SELECT max(max_guests) AS m FROM villas WHERE is_published = true`);
       if (!rows[0].m) throw unprocessable('no_villas', 'No villas are currently open for enquiries.');
@@ -88,9 +96,9 @@ export async function createBookingEnquiry(input: z.infer<typeof bookingEnquiryS
     return insertWithReference(
       c,
       'HA',
-      (n) => `INSERT INTO booking_enquiries (villa_id, villa_name, customer_name, phone, email, check_in, check_out, adults, children, message, consent, idempotency_key, reference)
-              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,true,$11,$${n}) RETURNING *`,
-      [villaId, villaName, input.guestName, input.phone, input.email, input.checkIn, input.checkOut, input.adults, input.children, input.message, idemKey ?? null],
+      (n) => `INSERT INTO booking_enquiries (villa_id, villa_name, villa_location, owner_whatsapp_number_snapshot, customer_name, phone, email, check_in, check_out, adults, children, message, consent, idempotency_key, reference)
+              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,true,$13,$${n}) RETURNING *`,
+      [villaId, villaName, villaLocation, ownerWhatsappSnapshot, input.guestName, input.phone, input.email, input.checkIn, input.checkOut, input.adults, input.children, input.message, idemKey ?? null],
     );
   }).catch(async (e) => {
     if (e?.code === '23505' && idemKey) {
@@ -108,7 +116,33 @@ export async function createBookingEnquiry(input: z.infer<typeof bookingEnquiryS
   return { created: true, enquiry: publicBooking(row) };
 }
 
-const publicBooking = (r: Row) => ({ reference: r.reference, status: r.status, villaName: r.villa_name, checkIn: r.check_in, checkOut: r.check_out, adults: r.adults, children: r.children, createdAt: r.created_at });
+const publicBooking = (r: Row) => {
+  const guests = Number(r.adults ?? 0) + Number(r.children ?? 0);
+  const text = buildOwnerEnquiryMessage({
+    villaName: r.villa_name,
+    villaLocation: r.villa_location,
+    customerName: r.customer_name,
+    customerPhone: r.phone,
+    checkIn: r.check_in,
+    checkOut: r.check_out,
+    guests,
+    message: r.message,
+  });
+  const whatsappUrl = buildWhatsAppClickToChatUrl(r.owner_whatsapp_number_snapshot, text);
+  return {
+    reference: r.reference,
+    status: r.status,
+    villaName: r.villa_name,
+    villaLocation: r.villa_location ?? '',
+    checkIn: r.check_in,
+    checkOut: r.check_out,
+    adults: r.adults,
+    children: r.children,
+    createdAt: r.created_at,
+    whatsappUrl,
+    ownerWhatsAppAvailable: Boolean(whatsappUrl),
+  };
+};
 
 // ─────────────────────────────── Owner enquiries ─────────────────────────────
 export async function createOwnerEnquiry(input: z.infer<typeof ownerEnquirySchema>, idemKey?: string) {
@@ -165,29 +199,50 @@ const likeEscape = (s: string) => `%${s.replace(/[%_\\]/g, '\\$&')}%`;
 
 const bookingDto = (r: Row) => ({
   id: r.id, reference: r.reference, status: r.status, villaId: r.villa_id, villaName: r.villa_name,
+  villaLocation: r.villa_location ?? '',
+  ownerWhatsappNumberSnapshot: r.owner_whatsapp_number_snapshot ?? null,
+  currentOwnerWhatsappNumber: r.current_owner_whatsapp_number ?? null,
   checkIn: r.check_in, checkOut: r.check_out, adults: r.adults, children: r.children,
   customerName: r.customer_name, phone: r.phone, email: r.email, message: r.message,
   internalNotes: r.internal_notes, notificationStatus: r.notification_status, createdAt: r.created_at, updatedAt: r.updated_at,
 });
 
-export async function listBookingEnquiries(f: { q?: string; status?: string; villaId?: string; from?: string; to?: string; page: number; pageSize: number }) {
+export async function listBookingEnquiries(f: { q?: string; status?: string; villaId?: string; from?: string; to?: string; enquiryDate?: string; page: number; pageSize: number }) {
   const where: string[] = [];
   const params: unknown[] = [];
   const add = (sql: string, v: unknown) => { params.push(v); where.push(sql.replace('?', `$${params.length}`)); };
-  if (f.q) { params.push(likeEscape(f.q)); where.push(`(customer_name ILIKE $${params.length} OR reference ILIKE $${params.length} OR phone ILIKE $${params.length})`); }
-  if (f.status) add('status = ?', f.status);
-  if (f.villaId) add('villa_id = ?', f.villaId);
-  if (f.from) add('check_in >= ?', f.from);
-  if (f.to) add('check_in <= ?', f.to);
+  if (f.q) {
+    params.push(likeEscape(f.q));
+    where.push(`(b.customer_name ILIKE $${params.length} OR b.reference ILIKE $${params.length} OR b.phone ILIKE $${params.length} OR b.villa_name ILIKE $${params.length})`);
+  }
+  if (f.status) add('b.status = ?', f.status);
+  if (f.villaId) add('b.villa_id = ?', f.villaId);
+  if (f.from) add('b.check_in >= ?', f.from);
+  if (f.to) add('b.check_in <= ?', f.to);
+  if (f.enquiryDate) add('b.created_at::date = ?::date', f.enquiryDate);
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
-  const total = Number((await query(`SELECT count(*) FROM booking_enquiries ${w}`, params)).rows[0].count);
+  const total = Number((await query(`SELECT count(*) FROM booking_enquiries b ${w}`, params)).rows[0].count);
   params.push(f.pageSize, (f.page - 1) * f.pageSize);
-  const { rows } = await query(`SELECT * FROM booking_enquiries ${w} ORDER BY created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
+  const { rows } = await query(
+    `SELECT b.*, v.owner_whatsapp_number AS current_owner_whatsapp_number
+       FROM booking_enquiries b
+       LEFT JOIN villas v ON v.id = b.villa_id
+       ${w}
+       ORDER BY b.created_at DESC
+       LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params,
+  );
   return { items: rows.map(bookingDto), total, page: f.page, pageSize: f.pageSize, totalPages: Math.max(1, Math.ceil(total / f.pageSize)) };
 }
 
 export async function getBookingEnquiry(id: string) {
-  const { rows } = await query(`SELECT * FROM booking_enquiries WHERE id = $1`, [id]);
+  const { rows } = await query(
+    `SELECT b.*, v.owner_whatsapp_number AS current_owner_whatsapp_number
+       FROM booking_enquiries b
+       LEFT JOIN villas v ON v.id = b.villa_id
+       WHERE b.id = $1`,
+    [id],
+  );
   if (!rows[0]) throw notFound('Enquiry not found');
   return bookingDto(rows[0]);
 }

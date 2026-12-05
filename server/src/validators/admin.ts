@@ -19,7 +19,7 @@ export const changePasswordSchema = z.object({
   newPassword: passwordPolicy,
 });
 
-export const BOOKING_STATUSES = ['Pending', 'Contacted', 'Confirmed', 'Cancelled', 'Completed'] as const;
+export const BOOKING_STATUSES = ['Pending', 'New', 'Contacted', 'In Discussion', 'Confirmed', 'Cancelled', 'Closed', 'Completed'] as const;
 export const LEAD_STATUSES = ['New', 'Contacted', 'In Discussion', 'Closed'] as const;
 
 export const bookingListQuery = pagination.extend({
@@ -28,6 +28,7 @@ export const bookingListQuery = pagination.extend({
   villaId: uuid.optional(),
   from: isoDate.optional(), // check-in on/after
   to: isoDate.optional(), // check-in on/before
+  enquiryDate: isoDate.optional(), // submitted date (YYYY-MM-DD)
 });
 
 export const leadListQuery = pagination.extend({
@@ -97,6 +98,18 @@ export const villaInputSchema = z.object({
   isPublished: z.boolean().default(false),
   isFeatured: z.boolean().default(false),
   displayOrder: z.coerce.number().int().min(0).max(10_000).default(0),
+  /** Owner WhatsApp number with country code (e.g. +91 9876543210 -> 919876543210). Never exposed publicly. */
+  ownerWhatsappNumber: z
+    .string()
+    .trim()
+    .nullable()
+    .optional()
+    .transform((v) => {
+      if (!v) return null;
+      const cleaned = v.replace(/[\s+()-]/g, '');
+      return cleaned || null;
+    })
+    .pipe(z.string().regex(/^[1-9][0-9]{7,14}$/, 'Enter a valid WhatsApp number with country code (e.g. +91 9876543210)').nullable()),
 });
 export type VillaInput = z.infer<typeof villaInputSchema>;
 

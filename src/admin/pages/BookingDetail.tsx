@@ -64,7 +64,24 @@ export const BookingDetailPage: React.FC = () => {
       <div className="grid lg:grid-cols-2 gap-4">
         <Card title="Enquiry">
           <dl>
-            {row('Villa', b.villaName)}{row('Check-in', fmtDate(b.checkIn))}{row('Check-out', fmtDate(b.checkOut))}
+            {row('Villa', b.villaName)}
+            {row('Villa location', b.villaLocation)}
+            {row(
+              'Assigned owner WhatsApp',
+              b.ownerWhatsappNumberSnapshot ? (
+                <span>
+                  <span className="font-mono">+{b.ownerWhatsappNumberSnapshot}</span>
+                  {b.currentOwnerWhatsappNumber && b.currentOwnerWhatsappNumber !== b.ownerWhatsappNumberSnapshot && (
+                    <span className="block text-[11px] text-stone-500 mt-0.5">
+                      Snapshot at enquiry time (current villa owner number: +{b.currentOwnerWhatsappNumber})
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <span className="text-stone-400">Not assigned at enquiry time</span>
+              ),
+            )}
+            {row('Check-in', fmtDate(b.checkIn))}{row('Check-out', fmtDate(b.checkOut))}
             {row('Guests', `${b.adults} adult${b.adults === 1 ? '' : 's'}${b.children ? `, ${b.children} child${b.children === 1 ? '' : 'ren'}` : ''}`)}
             {row('Message', b.message && <span className="whitespace-pre-line">{b.message}</span>)}
             {row('E-mail alert', b.notificationStatus === 'sent' ? 'Sent to the business inbox' : b.notificationStatus === 'failed' ? 'Failed to send' : 'Not configured (enquiry saved in database)')}

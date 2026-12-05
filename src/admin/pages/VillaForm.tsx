@@ -13,18 +13,18 @@ import { Card, Dialog, ErrorBox, Field, PageTitle, Spinner, btnGhost, btnPrimary
 
 interface Img { url: string; alt: string; publicId: string | null }
 interface F {
-  name: string; slug: string; badge: string; propertyType: string; location: string; locality: string; addressDetails: string; shortDescription: string; fullDescription: string; highlights: string;
+  name: string; slug: string; badge: string; ownerWhatsappNumber: string; propertyType: string; location: string; locality: string; addressDetails: string; shortDescription: string; fullDescription: string; highlights: string;
   startingPrice: string; bedrooms: string; bathrooms: string; maxGuests: string; amenities: { label: string; icon: string }[]; featuredImage: string; featuredImagePublicId: string | null; gallery: Img[];
   rules: string; checkInTime: string; checkOutTime: string; seoTitle: string; seoDescription: string; isPublished: boolean; isFeatured: boolean; displayOrder: string;
 }
-const blank: F = { name: '', slug: '', badge: '', propertyType: 'Family Holiday Villa', location: '', locality: '', addressDetails: '', shortDescription: '', fullDescription: '', highlights: '', startingPrice: '', bedrooms: '3', bathrooms: '3', maxGuests: '8', amenities: [], featuredImage: '', featuredImagePublicId: null, gallery: [], rules: '', checkInTime: '14:00', checkOutTime: '11:00', seoTitle: '', seoDescription: '', isPublished: false, isFeatured: false, displayOrder: '0' };
+const blank: F = { name: '', slug: '', badge: '', ownerWhatsappNumber: '', propertyType: 'Family Holiday Villa', location: '', locality: '', addressDetails: '', shortDescription: '', fullDescription: '', highlights: '', startingPrice: '', bedrooms: '3', bathrooms: '3', maxGuests: '8', amenities: [], featuredImage: '', featuredImagePublicId: null, gallery: [], rules: '', checkInTime: '14:00', checkOutTime: '11:00', seoTitle: '', seoDescription: '', isPublished: false, isFeatured: false, displayOrder: '0' };
 
 const TABS = [
   { id: 'basic', label: '1 · Basics' }, { id: 'type', label: '2 · Type & location' }, { id: 'desc', label: '3 · Descriptions' }, { id: 'pricing', label: '4 · Pricing' }, { id: 'capacity', label: '5 · Capacity & rooms' },
   { id: 'amenities', label: '6 · Amenities' }, { id: 'images', label: '7 · Images' }, { id: 'rules', label: '8 · Rules & times' }, { id: 'seo', label: '9 · SEO' }, { id: 'publish', label: '10 · Publishing' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
-const FIELD_TAB: Record<string, TabId> = { name: 'basic', slug: 'basic', badge: 'basic', propertyType: 'type', location: 'type', locality: 'type', addressDetails: 'type', shortDescription: 'desc', fullDescription: 'desc', highlights: 'desc',
+const FIELD_TAB: Record<string, TabId> = { name: 'basic', slug: 'basic', badge: 'basic', ownerWhatsappNumber: 'basic', propertyType: 'type', location: 'type', locality: 'type', addressDetails: 'type', shortDescription: 'desc', fullDescription: 'desc', highlights: 'desc',
   startingPrice: 'pricing', currency: 'pricing', bedrooms: 'capacity', bathrooms: 'capacity', maxGuests: 'capacity', amenities: 'amenities', featuredImage: 'images', featuredImagePublicId: 'images', gallery: 'images', rules: 'rules', checkInTime: 'rules', checkOutTime: 'rules',
   seoTitle: 'seo', seoDescription: 'seo', isPublished: 'publish', isFeatured: 'publish', displayOrder: 'publish' };
 const tabOf = (field: string): TabId => FIELD_TAB[field] ?? FIELD_TAB[field.split('.')[0]] ?? 'basic';
@@ -49,13 +49,13 @@ const normalizeAmenity = (amenity: { label?: string | null; icon?: string | null
 const isImageUrl = (u: string) => /^\/(?!\/)\S*$/.test(u) || /^https:\/\/\S+$/.test(u);
 
 function fromVilla(v: AdminVilla): F {
-  return { name: v.name, slug: v.slug, badge: v.badge ?? '', propertyType: v.propertyType, location: v.location, locality: v.locality, addressDetails: v.addressDetails ?? '', shortDescription: v.shortDescription, fullDescription: v.fullDescription,
+  return { name: v.name, slug: v.slug, badge: v.badge ?? '', ownerWhatsappNumber: v.ownerWhatsappNumber ? `+${v.ownerWhatsappNumber}` : '', propertyType: v.propertyType, location: v.location, locality: v.locality, addressDetails: v.addressDetails ?? '', shortDescription: v.shortDescription, fullDescription: v.fullDescription,
     highlights: v.highlights.join('\n'), startingPrice: v.startingPrice != null ? String(v.startingPrice) : '', bedrooms: String(v.bedrooms), bathrooms: String(v.bathrooms), maxGuests: String(v.maxGuests), amenities: v.amenities.map((a) => normalizeAmenity(a)),
     featuredImage: v.featuredImage ?? '', featuredImagePublicId: v.featuredImagePublicId, gallery: v.galleryImages.map((g) => ({ url: g.url, alt: g.alt, publicId: g.publicId ?? null })), rules: v.rules.join('\n'), checkInTime: v.checkInTime, checkOutTime: v.checkOutTime,
     seoTitle: v.seoTitle ?? '', seoDescription: v.seoDescription ?? '', isPublished: v.isPublished, isFeatured: v.isFeatured, displayOrder: String(v.displayOrder) };
 }
 const toBody = (f: F, publish: boolean) => ({
-  name: f.name, slug: f.slug || undefined, badge: f.badge || null, propertyType: f.propertyType, shortDescription: f.shortDescription, fullDescription: f.fullDescription, location: f.location, locality: f.locality, addressDetails: f.addressDetails || null,
+  name: f.name, slug: f.slug || undefined, badge: f.badge || null, ownerWhatsappNumber: f.ownerWhatsappNumber.trim() || null, propertyType: f.propertyType, shortDescription: f.shortDescription, fullDescription: f.fullDescription, location: f.location, locality: f.locality, addressDetails: f.addressDetails || null,
   bedrooms: Number(f.bedrooms), bathrooms: Number(f.bathrooms), maxGuests: Number(f.maxGuests), startingPrice: f.startingPrice === '' ? null : Number(f.startingPrice), currency: 'INR',
   featuredImage: f.featuredImage || null, featuredImagePublicId: f.featuredImage ? f.featuredImagePublicId : null, gallery: f.gallery.filter((g) => g.url.trim()).map((g) => ({ url: g.url.trim(), alt: g.alt, publicId: g.publicId })),
   amenities: f.amenities.filter((a) => a.label.trim()), highlights: lines(f.highlights), rules: lines(f.rules), checkInTime: f.checkInTime, checkOutTime: f.checkOutTime, seoTitle: f.seoTitle || null, seoDescription: f.seoDescription || null,
@@ -64,6 +64,10 @@ const toBody = (f: F, publish: boolean) => ({
 function validate(f: F, publish: boolean) {
   const e: Record<string, string> = {};
   if (!f.name.trim()) e.name = 'Enter the property name.';
+  if (f.ownerWhatsappNumber.trim()) {
+    const cleaned = f.ownerWhatsappNumber.trim().replace(/[\s+()-]/g, '');
+    if (!/^[1-9][0-9]{7,14}$/.test(cleaned)) e.ownerWhatsappNumber = 'Enter a valid WhatsApp number with country code (e.g. +91 9876543210).';
+  }
   if (!(Number(f.bedrooms) >= 1)) e.bedrooms = 'At least 1 bedroom.';
   if (!(Number(f.maxGuests) >= 1)) e.maxGuests = 'At least 1 guest.';
   if (f.startingPrice !== '' && !(Number(f.startingPrice) >= 0)) e.startingPrice = 'Enter a valid amount or leave blank for “Price on enquiry”.';
@@ -223,6 +227,7 @@ export const VillaFormPage: React.FC = () => {
             {T({ k: 'name', label: "Property name *", maxLength: 160 })}
             {T({ k: 'slug', label: "URL slug", hint: "Leave blank to generate from the name (letters, numbers, hyphens).", placeholder: "azure-crest-villa" })}
             {T({ k: 'badge', label: "Badge (optional)", hint: "Short label on the card, e.g. “Popular”.", maxLength: 40 })}
+            {T({ k: 'ownerWhatsappNumber', label: "Villa Owner WhatsApp Number", type: "tel", hint: "Include country code (default India +91, e.g. +91 9876543210). Enquiries for this villa route here. Never shown publicly.", placeholder: "+91 9876543210", maxLength: 30 })}
           </div></Card>
         )}
         {tab === 'type' && (

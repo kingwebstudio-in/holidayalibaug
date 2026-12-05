@@ -49,7 +49,7 @@ export const adminApi = {
 
   dashboard: () => api<DashboardStats>('/admin/dashboard', a).then((r) => r.data),
 
-  bookings: (f: { q?: string; status?: string; villaId?: string; from?: string; to?: string; page?: number; pageSize?: number }) => paged<AdminBooking>(`/admin/booking-enquiries${qs(f)}`),
+  bookings: (f: { q?: string; status?: string; villaId?: string; from?: string; to?: string; enquiryDate?: string; page?: number; pageSize?: number }) => paged<AdminBooking>(`/admin/booking-enquiries${qs(f)}`),
   booking: (id: string) => api<AdminBooking>(`/admin/booking-enquiries/${id}`, a).then((r) => r.data),
   updateBooking: (id: string, patch: { status?: string; internalNotes?: string; villaId?: string; availabilityChecked?: boolean; allowOverlap?: boolean }) =>
     api<AdminBooking>(`/admin/booking-enquiries/${id}`, { ...a, method: 'PATCH', body: patch }).then((r) => r.data),

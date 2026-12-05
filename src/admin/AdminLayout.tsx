@@ -11,7 +11,7 @@ export interface AdminOutletContext { meta: AdminMeta | null; reloadMeta: () => 
 
 const NAV = [
   { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
-  { to: '/admin/bookings', label: 'Booking Enquiries', icon: CalendarCheck },
+  { to: '/admin/bookings', label: 'Enquiry Management', icon: CalendarCheck },
   { to: '/admin/villas', label: 'Properties', icon: Building2 },
   { to: '/admin/owner-enquiries', label: 'Villa-owner Enquiries', icon: KeyRound },
   { to: '/admin/investment-enquiries', label: 'Property Investment', icon: TrendingUp },

@@ -43,7 +43,7 @@ const BookingForm: React.FC<BookingEnquiryModalProps> = ({ onClose, initialParam
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [receipt, setReceipt] = useState<EnquiryReceipt | null>(null);
   const inFlight = useRef(false);
-  const wa = useWhatsAppHandoff(!!settings?.whatsappNumber);
+  const wa = useWhatsAppHandoff(villaId !== 'any' || !!settings?.whatsappNumber);
   const idemKey = useRef(newIdempotencyKey()); // reused for retries so a retry can never create a duplicate
 
   const selectedVilla = villas.find((v) => v.id === villaId);
@@ -61,8 +61,7 @@ const BookingForm: React.FC<BookingEnquiryModalProps> = ({ onClose, initialParam
     if (!guestName.trim()) e.guestName = 'Please enter your name';
     if (!phone.trim()) e.phone = 'Please enter your phone number';
     else if (!validatePhone(phone)) e.phone = 'Please enter a valid phone number';
-    if (!email.trim()) e.email = 'Please enter your email';
-    else if (!validateEmail(email)) e.email = 'Please enter a valid email address';
+    if (email.trim() && !validateEmail(email)) e.email = 'Please enter a valid email address';
     if (!checkIn) e.checkIn = 'Please select check-in date';
     else if (checkIn < today) e.checkIn = 'Check-in cannot be in the past';
     if (!checkOut) e.checkOut = 'Please select check-out date';
@@ -91,8 +90,27 @@ const BookingForm: React.FC<BookingEnquiryModalProps> = ({ onClose, initialParam
       );
       events.bookingEnquiry({ villaSlug: villas.find((v) => v.id === villaId)?.slug, guests: adults + children, nights: Math.max(1, Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86_400_000)) });
       setReceipt(r); // success is shown only after the server confirms the database write
-      wa.open(buildWhatsAppUrl(settings?.whatsappNumber, bookingWhatsAppText({ reference: r.reference, propertyName: r.villaName ?? currentVillaName, checkIn: formatReadableDate(r.checkIn ?? checkIn), checkOut: formatReadableDate(r.checkOut ?? checkOut), adults, children, guestName, phone, email, message })));
-      onShowToast('Enquiry received', `Reference ${r.reference}. Our team will contact you to confirm availability.`, 'success');
+      const targetWaUrl =
+        r.whatsappUrl ??
+        (villaId === 'any'
+          ? buildWhatsAppUrl(
+              settings?.whatsappNumber,
+              bookingWhatsAppText({
+                reference: r.reference,
+                propertyName: r.villaName ?? currentVillaName,
+                checkIn: formatReadableDate(r.checkIn ?? checkIn),
+                checkOut: formatReadableDate(r.checkOut ?? checkOut),
+                adults,
+                children,
+                guestName,
+                phone,
+                email,
+                message,
+              }),
+            )
+          : null);
+      wa.open(targetWaUrl);
+      onShowToast('Enquiry received', `Reference ${r.reference}. Your enquiry has been recorded.`, 'success');
     } catch (err) {
       wa.abort(); // nothing was saved: close the placeholder tab, keep the form as it was
       const apiErr = err instanceof ApiError ? err : null;
@@ -108,7 +126,26 @@ const BookingForm: React.FC<BookingEnquiryModalProps> = ({ onClose, initialParam
     }
   };
 
-  const waUrl = receipt ? buildWhatsAppUrl(settings?.whatsappNumber, bookingWhatsAppText({ reference: receipt.reference, propertyName: receipt.villaName ?? currentVillaName, checkIn: formatReadableDate(receipt.checkIn ?? checkIn), checkOut: formatReadableDate(receipt.checkOut ?? checkOut), adults, children, guestName, phone, email, message })) : null;
+  const waUrl = receipt
+    ? receipt.whatsappUrl ??
+      (villaId === 'any'
+        ? buildWhatsAppUrl(
+            settings?.whatsappNumber,
+            bookingWhatsAppText({
+              reference: receipt.reference,
+              propertyName: receipt.villaName ?? currentVillaName,
+              checkIn: formatReadableDate(receipt.checkIn ?? checkIn),
+              checkOut: formatReadableDate(receipt.checkOut ?? checkOut),
+              adults,
+              children,
+              guestName,
+              phone,
+              email,
+              message,
+            }),
+          )
+        : null)
+    : null;
 
   const inputCls = (k: string) => `w-full px-3 py-2 text-xs bg-white border rounded-[5px] focus:outline-none focus:ring-1 focus:ring-[#D8AD57] ${errors[k] ? 'border-red-500' : 'border-[#DDD8CF]'}`;
   const Err = ({ k }: { k: string }) => (errors[k] ? <span className="text-[11px] text-red-600 block mt-0.5" role="alert">{errors[k]}</span> : null);
@@ -152,8 +189,17 @@ const BookingForm: React.FC<BookingEnquiryModalProps> = ({ onClose, initialParam
               <p className="text-[11px] uppercase tracking-wider text-[#645F56] mt-1">Your reference</p>
               <p className="font-mono text-lg font-semibold text-[#092D28] select-all" data-testid="enquiry-reference">{receipt.reference}</p>
               <p className="text-xs sm:text-sm text-[#68675F] max-w-sm my-4 leading-relaxed">
-                We have saved your request for <strong>{receipt.villaName ?? currentVillaName}</strong> from <strong>{formatReadableDate(receipt.checkIn ?? checkIn)}</strong> to{' '}
-                <strong>{formatReadableDate(receipt.checkOut ?? checkOut)}</strong>. <strong>Availability is not confirmed yet</strong> — our team will check and contact you by phone or WhatsApp.
+                {waUrl ? (
+                  <>
+                    Your enquiry has been recorded successfully for <strong>{receipt.villaName ?? currentVillaName}</strong> ({formatReadableDate(receipt.checkIn ?? checkIn)} –{' '}
+                    {formatReadableDate(receipt.checkOut ?? checkOut)}). You can now contact the villa owner through WhatsApp. <strong>Availability is not confirmed yet.</strong>
+                  </>
+                ) : (
+                  <>
+                    Your enquiry has been recorded successfully for <strong>{receipt.villaName ?? currentVillaName}</strong> ({formatReadableDate(receipt.checkIn ?? checkIn)} –{' '}
+                    {formatReadableDate(receipt.checkOut ?? checkOut)}). <strong>Availability is not confirmed yet</strong> — our team will contact you shortly.
+                  </>
+                )}
               </p>
               {settings?.bookingInstructions && <p className="text-xs text-[#68675F] max-w-sm mb-4 whitespace-pre-line">{settings.bookingInstructions}</p>}
               <WhatsAppSend url={waUrl} state={wa.state} />
@@ -209,7 +255,7 @@ const BookingForm: React.FC<BookingEnquiryModalProps> = ({ onClose, initialParam
                     {Err({ k: "phone" })}
                   </div>
                   <div>
-                    <label htmlFor="bk-email" className="block text-[11px] font-semibold uppercase tracking-wider text-[#645F56] mb-1">Email Address *</label>
+                    <label htmlFor="bk-email" className="block text-[11px] font-semibold uppercase tracking-wider text-[#645F56] mb-1">Email Address (Optional)</label>
                     <input id="bk-email" type="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); clear('email'); }} placeholder="e.g. rahul@example.com" className={inputCls('email')} />
                     {Err({ k: "email" })}
                   </div>

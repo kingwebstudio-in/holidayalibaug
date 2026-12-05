@@ -90,21 +90,25 @@ export interface EnquiryReceipt {
   reference: string;
   status: string;
   villaName?: string;
+  villaLocation?: string;
   checkIn?: string;
   checkOut?: string;
   message?: string;
+  whatsappUrl?: string | null;
+  ownerWhatsAppAvailable?: boolean;
 }
 
 // ─────────────────────────── Admin types ───────────────────────────
-export type BookingStatus = 'Pending' | 'Contacted' | 'Confirmed' | 'Cancelled' | 'Completed';
+export type BookingStatus = 'Pending' | 'New' | 'Contacted' | 'In Discussion' | 'Confirmed' | 'Cancelled' | 'Closed' | 'Completed';
 export type LeadStatus = 'New' | 'Contacted' | 'In Discussion' | 'Closed';
-export const BOOKING_STATUSES: BookingStatus[] = ['Pending', 'Contacted', 'Confirmed', 'Cancelled', 'Completed'];
+export const BOOKING_STATUSES: BookingStatus[] = ['Pending', 'New', 'Contacted', 'In Discussion', 'Confirmed', 'Cancelled', 'Closed', 'Completed'];
 export const LEAD_STATUSES: LeadStatus[] = ['New', 'Contacted', 'In Discussion', 'Closed'];
 
 export interface AdminUser { id: string; name: string; email: string; role: 'owner' | 'admin' | 'staff' }
 
 export interface AdminBooking {
   id: string; reference: string; status: BookingStatus; villaId: string | null; villaName: string;
+  villaLocation?: string; ownerWhatsappNumberSnapshot?: string | null; currentOwnerWhatsappNumber?: string | null;
   checkIn: string; checkOut: string; adults: number; children: number;
   customerName: string; phone: string; email: string | null; message: string | null;
   internalNotes: string; notificationStatus: string; createdAt: string; updatedAt: string;
@@ -121,6 +125,7 @@ export interface AdminInvestmentEnquiry {
 }
 export interface AdminVilla extends ApiVilla {
   addressDetails: string | null; galleryImages: { url: string; alt: string; publicId?: string | null }[]; featuredImage: string | null; featuredImagePublicId: string | null;
+  ownerWhatsappNumber: string | null;
   isPublished: boolean; displayOrder: number; isDemo: boolean; createdAt: string; updatedAt: string;
 }
 export interface AdminTestimonial extends Testimonial { isApproved: boolean; displayOrder: number }
@@ -132,7 +137,7 @@ export interface PageMeta { total: number; page: number; pageSize: number; total
 
 export interface AdminVillaRow {
   id: string; name: string; slug: string; propertyType: string; location: string; locality: string; bedrooms: number; bathrooms: number; maxGuests: number;
-  startingPrice: number | null; currency: string; image: string | null; isPublished: boolean; isFeatured: boolean; isDemo: boolean; displayOrder: number; updatedAt: string;
+  startingPrice: number | null; currency: string; image: string | null; ownerWhatsappNumber?: string | null; isPublished: boolean; isFeatured: boolean; isDemo: boolean; displayOrder: number; updatedAt: string;
 }
 export interface EnvironmentStatus {
   nodeEnv: string; dataMode: 'local' | 'postgres';

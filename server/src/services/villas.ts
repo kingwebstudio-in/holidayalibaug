@@ -63,6 +63,7 @@ const adminDto = (v: Row) => ({
   galleryImages: v.images,
   featuredImage: v.featured_image,
   featuredImagePublicId: v.featured_image_public_id,
+  ownerWhatsappNumber: v.owner_whatsapp_number ?? null,
   isPublished: v.is_published,
   displayOrder: v.display_order,
   createdAt: v.created_at,
@@ -72,7 +73,7 @@ const adminDto = (v: Row) => ({
 const listDto = (v: Row) => ({
   id: v.id, name: v.name, slug: v.slug, propertyType: v.property_type, location: v.location, locality: v.locality,
   bedrooms: v.bedrooms, bathrooms: v.bathrooms, maxGuests: v.max_guests, startingPrice: v.starting_price, currency: v.currency,
-  image: v.featured_image, isPublished: v.is_published, isFeatured: v.is_featured, isDemo: v.is_demo, displayOrder: v.display_order, updatedAt: v.updated_at,
+  image: v.featured_image, ownerWhatsappNumber: v.owner_whatsapp_number ?? null, isPublished: v.is_published, isFeatured: v.is_featured, isDemo: v.is_demo, displayOrder: v.display_order, updatedAt: v.updated_at,
 });
 
 const pageMeta = (total: number, page: number, pageSize: number) => ({ total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) });
@@ -198,11 +199,11 @@ async function writeChildren(client: PoolClient, villaId: string, v: Pick<VillaI
 }
 
 const COLS = `name, slug, badge, property_type, short_description, full_description, location, locality, address_details, bedrooms, bathrooms, max_guests, starting_price, currency,
-  featured_image, featured_image_public_id, highlights, house_rules, check_in_time, check_out_time, seo_title, seo_description, is_published, is_featured, display_order`;
+  featured_image, featured_image_public_id, highlights, house_rules, check_in_time, check_out_time, seo_title, seo_description, is_published, is_featured, display_order, owner_whatsapp_number`;
 const vals = (v: VillaInput, slug: string) => [
   v.name, slug, v.badge, v.propertyType, v.shortDescription, v.fullDescription, v.location, v.locality, v.addressDetails, v.bedrooms, v.bathrooms, v.maxGuests,
   v.startingPrice ?? null, v.currency, v.featuredImage ?? null, v.featuredImage ? (v.featuredImagePublicId ?? null) : null, v.highlights, v.rules, v.checkInTime, v.checkOutTime,
-  v.seoTitle, v.seoDescription, v.isPublished, v.isFeatured, v.displayOrder,
+  v.seoTitle, v.seoDescription, v.isPublished, v.isFeatured, v.displayOrder, v.ownerWhatsappNumber ?? null,
 ];
 const placeholders = (n: number) => Array.from({ length: n }, (_, i) => `$${i + 1}`).join(',');
 
@@ -226,7 +227,7 @@ export async function createVilla(adminId: string, v: VillaInput) {
   const id = await withTransaction(async (c) => {
     if (v.slug && (await c.query(`SELECT 1 FROM villas WHERE slug = $1`, [v.slug])).rowCount) throw conflict('That URL slug is already used by another property.');
     const slug = v.slug ?? (await uniqueSlug(c, slugify(v.name)));
-    const { rows } = await c.query(`INSERT INTO villas (${COLS}) VALUES (${placeholders(25)}) RETURNING id`, vals(v, slug));
+    const { rows } = await c.query(`INSERT INTO villas (${COLS}) VALUES (${placeholders(26)}) RETURNING id`, vals(v, slug));
     await writeChildren(c, rows[0].id, v);
     await audit(adminId, 'villa.create', 'villa', rows[0].id, { name: v.name, published: v.isPublished }, c);
     return rows[0].id as string;
@@ -247,7 +248,7 @@ export async function updateVilla(adminId: string, id: string, v: VillaInput) {
       slug = v.slug;
     }
     const sets = COLS.split(',').map((c2, i) => `${c2.trim()} = $${i + 1}`).join(', ');
-    await c.query(`UPDATE villas SET ${sets} WHERE id = $26`, [...vals(v, slug), id]);
+    await c.query(`UPDATE villas SET ${sets} WHERE id = $27`, [...vals(v, slug), id]);
     await writeChildren(c, id, v);
     await audit(adminId, 'villa.update', 'villa', id, { published: v.isPublished }, c);
   });
@@ -295,8 +296,9 @@ export async function duplicateVilla(adminId: string, id: string) {
       startingPrice: src.startingPrice, currency: src.currency, featuredImage: src.featuredImage, featuredImagePublicId: src.featuredImagePublicId,
       gallery: src.galleryImages.map((g: any) => ({ url: g.url, alt: g.alt, publicId: g.publicId })), amenities: src.amenities as VillaInput['amenities'], highlights: src.highlights, rules: src.rules,
       checkInTime: src.checkInTime, checkOutTime: src.checkOutTime, seoTitle: src.seoTitle, seoDescription: src.seoDescription, isPublished: false, isFeatured: false, displayOrder: src.displayOrder + 1,
+      ownerWhatsappNumber: src.ownerWhatsappNumber,
     };
-    const { rows } = await c.query(`INSERT INTO villas (${COLS}) VALUES (${placeholders(25)}) RETURNING id`, vals(input, slug));
+    const { rows } = await c.query(`INSERT INTO villas (${COLS}) VALUES (${placeholders(26)}) RETURNING id`, vals(input, slug));
     await writeChildren(c, rows[0].id, input);
     await audit(adminId, 'villa.duplicate', 'villa', rows[0].id, { from: id }, c);
     return rows[0].id as string;
